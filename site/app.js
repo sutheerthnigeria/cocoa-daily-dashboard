@@ -75,7 +75,10 @@ function renderCards(summary) {
     parts.push(card("Managed money, net", fmt(summary.cot.managed_money_net), `as of ${summary.cot.date}`));
   }
   if (summary.stocks) {
-    parts.push(card("Certified stocks", fmt(summary.stocks.total), `${summary.stocks.change >= 0 ? "+" : ""}${fmt(summary.stocks.change)} vs prior, ${summary.stocks.date}`));
+    parts.push(card("London stocks (t)", fmt(summary.stocks.total), `${summary.stocks.change >= 0 ? "+" : ""}${fmt(summary.stocks.change)} vs prior, ${summary.stocks.date}`));
+  }
+  if (summary.ny_stocks) {
+    parts.push(card("NY stocks (bags)", fmt(summary.ny_stocks.total), `${summary.ny_stocks.change >= 0 ? "+" : ""}${fmt(summary.ny_stocks.change)} vs prior, ${summary.ny_stocks.date}`));
   }
   el.innerHTML = parts.join("");
 
@@ -137,10 +140,10 @@ function renderCOT(rows) {
   });
 }
 
-function renderStocks(rows) {
+function renderStocksChart(canvasId, rows, yTitle) {
   const ports = rows.length ? Object.keys(rows[0].by_port) : [];
   const colors = [PALETTE.accent, PALETTE.accent2, PALETTE.accent3, PALETTE.green, PALETTE.red, "#6b7280", "#c084fc"];
-  new Chart(document.getElementById("stocksChart"), {
+  new Chart(document.getElementById(canvasId), {
     type: "bar",
     data: {
       labels: rows.map(r => r.date),
@@ -148,7 +151,7 @@ function renderStocks(rows) {
         label: p, data: rows.map(r => r.by_port[p]), backgroundColor: colors[i % colors.length], stack: "stocks",
       })),
     },
-    options: { responsive: true, scales: { x: { stacked: true, ticks: { maxTicksLimit: 8 } }, y: { stacked: true, title: { display: true, text: "Tonnes" } } } },
+    options: { responsive: true, scales: { x: { stacked: true, ticks: { maxTicksLimit: 8 } }, y: { stacked: true, title: { display: true, text: yTitle } } } },
   });
 }
 
@@ -174,17 +177,18 @@ function renderMacro(rows) {
 }
 
 async function main() {
-  const [summary, london, ny, curve, cot, stocks, macro] = await Promise.all([
+  const [summary, london, ny, curve, cot, stocks, nyStocks, macro] = await Promise.all([
     getJSON("summary.json"), getJSON("london_history.json"), getJSON("ny_history.json"),
     getJSON("curve_latest.json"), getJSON("cot_history.json"), getJSON("stocks_history.json"),
-    getJSON("macro_history.json"),
+    getJSON("ny_stocks_history.json"), getJSON("macro_history.json"),
   ]);
   renderCards(summary);
   renderLondon(london);
   renderNY(ny);
   renderCurve(curve);
   renderCOT(cot);
-  renderStocks(stocks);
+  renderStocksChart("stocksChart", stocks, "Tonnes");
+  renderStocksChart("nyStocksChart", nyStocks, "Bags");
   renderMacro(macro);
 }
 

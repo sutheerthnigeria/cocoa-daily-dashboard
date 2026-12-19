@@ -131,6 +131,17 @@ def build_stocks(data_dir, out_dir):
     return hist
 
 
+def build_ny_stocks(data_dir, out_dir):
+    rows = read_csv(os.path.join(data_dir, "ny_stocks.csv"))
+    hist = [{
+        "date": r["Date"],
+        "total": to_float(r.get("Total")),
+        "by_port": {"Delaware River": to_float(r.get("DR")), "New York": to_float(r.get("NY"))},
+    } for r in rows]
+    write_json(out_dir, "ny_stocks_history.json", hist)
+    return hist
+
+
 def build_macro(data_dir, out_dir):
     rows = read_csv(os.path.join(data_dir, "macro.csv"))
     cols = [c for c in (rows[0].keys() if rows else []) if c != "Date"]
@@ -146,7 +157,7 @@ def write_json(out_dir, name, obj):
         json.dump(obj, f, separators=(",", ":"))
 
 
-def build_summary(london, ny, cot, stocks, macro):
+def build_summary(london, ny, cot, stocks, ny_stocks, macro):
     def prev(rows, idx):
         return rows[idx - 1] if idx - 1 >= 0 else None
 
@@ -183,6 +194,12 @@ def build_summary(london, ny, cot, stocks, macro):
             "date": cur["date"], "total": cur["total"],
             "change": round(cur["total"] - pv["total"], 0) if pv and pv["total"] and cur["total"] else None,
         }
+    if ny_stocks:
+        cur, pv = ny_stocks[-1], prev(ny_stocks, len(ny_stocks) - 1)
+        summary["ny_stocks"] = {
+            "date": cur["date"], "total": cur["total"],
+            "change": round(cur["total"] - pv["total"], 0) if pv and pv["total"] and cur["total"] else None,
+        }
     if macro:
         cur = macro[-1]
         summary["fx"] = {"date": cur["date"], "gbpusd": cur.get("GBPUSD"), "dxy": cur.get("DXY")}
@@ -208,9 +225,10 @@ def main():
     build_curve(data_dir, out_dir)
     cot = build_cot(data_dir, out_dir)
     stocks = build_stocks(data_dir, out_dir)
+    ny_stocks = build_ny_stocks(data_dir, out_dir)
     macro = build_macro(data_dir, out_dir)
 
-    summary = build_summary(london, ny, cot, stocks, macro)
+    summary = build_summary(london, ny, cot, stocks, ny_stocks, macro)
     write_json(out_dir, "summary.json", summary)
 
     print(f"export_site_data: wrote {len(os.listdir(out_dir))} files to {out_dir}; "
