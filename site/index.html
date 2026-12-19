@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ICE London Cocoa Research</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<header>
+  <h1>ICE London Cocoa Research</h1>
+  <p id="asOf" class="asof">Loading…</p>
+</header>
+
+<section class="cards" id="cards"></section>
+
+<main>
+  <section class="panel">
+    <h2>London (ICE) daily settle</h2>
+    <p class="note">Front contract with M2 / M3 overlay.</p>
+    <canvas id="londonChart" height="90"></canvas>
+  </section>
+
+  <section class="panel">
+    <h2>New York (ICE US) daily close</h2>
+    <p class="note">USD / tonne.</p>
+    <canvas id="nyChart" height="90"></canvas>
+  </section>
+
+  <section class="panel">
+    <h2>Futures curve — latest snapshot</h2>
+    <p class="note" id="curveDate"></p>
+    <canvas id="curveChart" height="80"></canvas>
+    <table id="curveTable"><thead><tr><th>Contract</th><th>Month</th><th>Settle</th><th>Volume</th><th>Open Int.</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section class="panel">
+    <h2>CFTC Commitment of Traders — net positioning</h2>
+    <p class="note">Managed money vs. producer/merchant, net long−short contracts.</p>
+    <canvas id="cotChart" height="90"></canvas>
+  </section>
+
+  <section class="panel">
+    <h2>ICE-certified stocks by port</h2>
+    <canvas id="stocksChart" height="90"></canvas>
+  </section>
+
+  <section class="panel">
+    <h2>Macro context</h2>
+    <p class="note">GBP/USD, Dollar Index, Brent, NY Sugar #11, NY Arabica coffee — last 2 years, indexed to 100.</p>
+    <canvas id="macroChart" height="90"></canvas>
+  </section>
+</main>
+
+<footer>
+  <p>Built from the daily ICE / Barchart / Yahoo pull; rebuilt automatically after each update. Internal research use.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

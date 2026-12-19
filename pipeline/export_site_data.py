@@ -1,0 +1,221 @@
+"""export_site_data.py - turn the research workbook's Data/*.csv into small JSON files
+for the GitHub Pages dashboard under site/data/.
+
+Run this right after build_workbook.py rebuilds Cocoa_ICE_London_Research.xlsx (same Data/
+folder as input), pointed at the local clone of the cocoa-daily-dashboard repo as output.
+No third-party packages required (stdlib csv/json only), so it can run anywhere python runs.
+
+Usage:
+    python export_site_data.py <data_dir> <repo_dir>
+
+Example (from the existing "Cocoa research - daily data update" task, after run_pipeline.py):
+    python export_site_data.py "...\\your-research-folder\\Data" "...\\cocoa-daily-dashboard"
+"""
+import csv
+import json
+import os
+import sys
+from datetime import datetime, timezone
+
+def read_csv(path):
+    if not os.path.isfile(path):
+        return []
+    with open(path, newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def to_float(v):
+    if v is None or v == "":
+        return None
+    try:
+        return float(v)
+    except ValueError:
+        return None
+
+
+def last_valid(rows, col):
+    for row in reversed(rows):
+        v = to_float(row.get(col))
+        if v is not None:
+            return v, row.get("Date")
+    return None, None
+
+
+def pct(cur, prev):
+    if cur is None or prev is None or prev == 0:
+        return None
+    return round((cur - prev) / prev * 100, 2)
+
+
+def build_london(data_dir, out_dir):
+    rows = read_csv(os.path.join(data_dir, "london_daily.csv"))
+    hist = []
+    for r in rows:
+        hist.append({
+            "date": r["Date"],
+            "contract": r["Contract"],
+            "settle": to_float(r.get("Settle")),
+            "m2_contract": r.get("M2_Contract") or None,
+            "m2_settle": to_float(r.get("M2_Settle")),
+            "m3_contract": r.get("M3_Contract") or None,
+            "m3_settle": to_float(r.get("M3_Settle")),
+        })
+    write_json(out_dir, "london_history.json", hist)
+    return hist
+
+
+def build_ny(data_dir, out_dir):
+    rows = read_csv(os.path.join(data_dir, "ny.csv"))
+    hist = [{
+        "date": r["Date"],
+        "close": to_float(r.get("Close")),
+        "volume": to_float(r.get("Volume")),
+    } for r in rows]
+    # full history is kept for the summary/change calc; only the recent window is published
+    # (the page only ever charts the last ~3 years, and this keeps the JSON light)
+    write_json(out_dir, "ny_history.json", hist[-800:])
+    return hist
+
+
+def build_curve(data_dir, out_dir):
+    rows = read_csv(os.path.join(data_dir, "curve.csv"))
+    if not rows:
+        write_json(out_dir, "curve_latest.json", {"date": None, "contracts": []})
+        return None
+    latest_date = max(r["Date"] for r in rows)
+    snap = [r for r in rows if r["Date"] == latest_date]
+    snap.sort(key=lambda r: r.get("Month") or "")
+    out = {
+        "date": latest_date,
+        "contracts": [{
+            "contract": r["Contract"],
+            "month": r.get("Month"),
+            "settle": to_float(r.get("Settle")),
+            "volume": to_float(r.get("Volume")),
+            "oi": to_float(r.get("OI")),
+        } for r in snap],
+    }
+    write_json(out_dir, "curve_latest.json", out)
+    return out
+
+
+def build_cot(data_dir, out_dir):
+    rows = read_csv(os.path.join(data_dir, "cot.csv"))
+    hist = []
+    for r in rows:
+        mm_l, mm_s = to_float(r.get("MM_L")), to_float(r.get("MM_S"))
+        pm_l, pm_s = to_float(r.get("PM_L")), to_float(r.get("PM_S"))
+        hist.append({
+            "date": r["Date"],
+            "oi": to_float(r.get("OI")),
+            "managed_money_long": mm_l,
+            "managed_money_short": mm_s,
+            "managed_money_net": (mm_l - mm_s) if mm_l is not None and mm_s is not None else None,
+            "producer_merchant_long": pm_l,
+            "producer_merchant_short": pm_s,
+            "producer_merchant_net": (pm_l - pm_s) if pm_l is not None and pm_s is not None else None,
+        })
+    write_json(out_dir, "cot_history.json", hist)
+    return hist
+
+
+def build_stocks(data_dir, out_dir):
+    rows = read_csv(os.path.join(data_dir, "stocks.csv"))
+    ports = [c for c in (rows[0].keys() if rows else []) if c not in ("Date", "Total")]
+    hist = []
+    for r in rows:
+        entry = {"date": r["Date"], "total": to_float(r.get("Total"))}
+        entry["by_port"] = {p: to_float(r.get(p)) for p in ports}
+        hist.append(entry)
+    write_json(out_dir, "stocks_history.json", hist)
+    return hist
+
+
+def build_macro(data_dir, out_dir):
+    rows = read_csv(os.path.join(data_dir, "macro.csv"))
+    cols = [c for c in (rows[0].keys() if rows else []) if c != "Date"]
+    hist = [dict({"date": r["Date"]}, **{c: to_float(r.get(c)) for c in cols}) for r in rows]
+    # same reasoning as ny.csv above: the page only charts the last ~2 years
+    write_json(out_dir, "macro_history.json", hist[-560:])
+    return hist
+
+
+def write_json(out_dir, name, obj):
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, name), "w", encoding="utf-8") as f:
+        json.dump(obj, f, separators=(",", ":"))
+
+
+def build_summary(london, ny, cot, stocks, macro):
+    def prev(rows, idx):
+        return rows[idx - 1] if idx - 1 >= 0 else None
+
+    summary = {"generated_at": datetime.now(timezone.utc).isoformat()}
+
+    if london:
+        cur, pv = london[-1], prev(london, len(london) - 1)
+        summary["london"] = {
+            "date": cur["date"], "contract": cur["contract"], "settle": cur["settle"],
+            "change": round(cur["settle"] - pv["settle"], 1) if pv and pv["settle"] and cur["settle"] else None,
+            "change_pct": pct(cur["settle"], pv["settle"]) if pv else None,
+            "m2_contract": cur["m2_contract"], "m2_settle": cur["m2_settle"],
+            "m3_contract": cur["m3_contract"], "m3_settle": cur["m3_settle"],
+        }
+    if ny:
+        cur, pv = ny[-1], prev(ny, len(ny) - 1)
+        summary["ny"] = {
+            # ICE US cocoa futures (Yahoo "CC=F") are quoted in USD per metric ton, same unit
+            # family as London's GBP/tonne - no lb/tonne conversion needed for the arb below.
+            "date": cur["date"], "close": cur["close"],
+            "change": round(cur["close"] - pv["close"], 2) if pv and pv["close"] and cur["close"] else None,
+            "change_pct": pct(cur["close"], pv["close"]) if pv else None,
+        }
+    if cot:
+        cur = cot[-1]
+        summary["cot"] = {
+            "date": cur["date"],
+            "managed_money_net": cur["managed_money_net"],
+            "producer_merchant_net": cur["producer_merchant_net"],
+        }
+    if stocks:
+        cur, pv = stocks[-1], prev(stocks, len(stocks) - 1)
+        summary["stocks"] = {
+            "date": cur["date"], "total": cur["total"],
+            "change": round(cur["total"] - pv["total"], 0) if pv and pv["total"] and cur["total"] else None,
+        }
+    if macro:
+        cur = macro[-1]
+        summary["fx"] = {"date": cur["date"], "gbpusd": cur.get("GBPUSD"), "dxy": cur.get("DXY")}
+
+    # London - NY arb, both expressed in USD per tonne (NY is already quoted $/tonne;
+    # London is GBP/tonne, converted at the day's GBP/USD rate)
+    if summary.get("london", {}).get("settle") and summary.get("ny", {}).get("close") and summary.get("fx", {}).get("gbpusd"):
+        london_usd_t = summary["london"]["settle"] * summary["fx"]["gbpusd"]
+        ny_usd_t = summary["ny"]["close"]
+        summary["arb_london_minus_ny_usd_per_tonne"] = round(london_usd_t - ny_usd_t, 1)
+
+    return summary
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit("usage: export_site_data.py <data_dir> <repo_dir>")
+    data_dir, repo_dir = sys.argv[1], sys.argv[2]
+    out_dir = os.path.join(repo_dir, "site", "data")
+
+    london = build_london(data_dir, out_dir)
+    ny = build_ny(data_dir, out_dir)
+    build_curve(data_dir, out_dir)
+    cot = build_cot(data_dir, out_dir)
+    stocks = build_stocks(data_dir, out_dir)
+    macro = build_macro(data_dir, out_dir)
+
+    summary = build_summary(london, ny, cot, stocks, macro)
+    write_json(out_dir, "summary.json", summary)
+
+    print(f"export_site_data: wrote {len(os.listdir(out_dir))} files to {out_dir}; "
+          f"as_of london={summary.get('london', {}).get('date')} ny={summary.get('ny', {}).get('date')}")
+
+
+if __name__ == "__main__":
+    main()
