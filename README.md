@@ -41,16 +41,22 @@ its side.
 
 ## Daily step (already wired into the scheduled task)
 
-After `run_pipeline.py` rebuilds `Cocoa_ICE_London_Research.xlsx`:
+The scheduled task doesn't run on your PC for this part — after `run_pipeline.py` rebuilds
+`Cocoa_ICE_London_Research.xlsx` on your machine, the task's cloud side stages the updated
+`Data/*.csv` files, clones this repo fresh, runs:
 
 ```
-python pipeline/publish.py "<...>\your-research-folder\Data" "<path to this repo clone>"
+python pipeline/export_site_data.py <staged Data folder> .
 ```
 
-`publish.py` runs `pipeline/export_site_data.py` (stdlib only, no installs needed), which
-reads `Data/london_daily.csv`, `ny.csv`, `curve.csv`, `cot.csv`, `stocks.csv` and `macro.csv`
-and writes compact JSON under `site/data/`. It then `git add`s, commits, and pushes only if
-something actually changed — a no-op day is a no-op push.
+(stdlib only, no installs needed) to turn `london_daily.csv`, `ny.csv`, `curve.csv`, `cot.csv`,
+`stocks.csv`, `ny_stocks.csv` and `macro.csv` into compact JSON under `site/data/`, then `git
+add`s, commits, and pushes only if something actually changed — a no-op day is a no-op push.
+
+If you'd rather run the whole publish step from your own PC instead (e.g. you move the data
+collection off this cloud setup later), `pipeline/publish.py <data_dir> <repo_dir>` does the
+same export-then-commit-then-push in one call, run locally with `git` configured to push to
+this repo.
 
 ## Run it locally
 
@@ -68,7 +74,9 @@ Open http://localhost:8765.
 - **Futures curve** — the latest full curve snapshot (all listed contracts), as a bar chart
   and table.
 - **CFTC Commitment of Traders** — managed-money and producer/merchant net positioning.
-- **ICE-certified stocks by port**.
+- **ICE-certified stocks** — London by port (tonnes, from the weekly/daily ICE Europe Stock
+  Figures report) and New York by Delaware River / New York warehouse grouping (bags, from
+  ICE Futures US's `cocoa_cert_stock_*.xls`, report 292 on the ICE Report Center) side by side.
 - **Macro context** — GBP/USD, DXY, Brent, NY Sugar #11 and NY Arabica, indexed to 100 over
   the last two years, for a quick read on whether cocoa is moving with or against the softs
   complex and the dollar.
