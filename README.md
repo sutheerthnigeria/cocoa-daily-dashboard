@@ -31,11 +31,13 @@ its side.
 
 1. Clone this repo next to the `your-research-folder` folder on your PC (or anywhere convenient),
    e.g. `your local clone path`.
-2. In the repo on GitHub: **Settings → Pages → Source: GitHub Actions**.
-3. **Settings → Actions → General → Workflow permissions: Read and write** (needed so the
-   deploy workflow can publish from the `site/` folder it checks out).
-4. The site appears at `https://<your-username>.github.io/cocoa-daily-dashboard/` after the
-   first push.
+2. In the repo on GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+   (This is the one setting that has to be done by hand — GitHub doesn't expose it over the
+   API token this was built with.)
+3. **Actions tab → Deploy cocoa research dashboard → Run workflow** once, to do the first
+   deploy (later ones fire automatically on every push to `site/`).
+4. The site appears at `https://sutheerthnigeria.github.io/cocoa-daily-dashboard/` within a
+   minute or two.
 
 ## Daily step (already wired into the scheduled task)
 
