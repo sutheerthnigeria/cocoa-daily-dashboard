@@ -78,7 +78,11 @@ function renderCards(summary) {
     parts.push(card("London stocks (t)", fmt(summary.stocks.total), `${summary.stocks.change >= 0 ? "+" : ""}${fmt(summary.stocks.change)} vs prior, ${summary.stocks.date}`));
   }
   if (summary.ny_stocks) {
-    parts.push(card("NY stocks (bags)", fmt(summary.ny_stocks.total), `${summary.ny_stocks.change >= 0 ? "+" : ""}${fmt(summary.ny_stocks.change)} vs prior, ${summary.ny_stocks.date}`));
+    parts.push(card("NY stocks", `${fmt(summary.ny_stocks.total)} bags`, `≈${fmt(summary.ny_stocks.total_tonnes)} t · ${changeSpan(summary.ny_stocks.change)} on ${summary.ny_stocks.date}`));
+  }
+  if (summary.combined_stock_tonnes) {
+    const c = summary.combined_stock_tonnes;
+    parts.push(card("Combined ICE stocks", `${fmt(c.total)} t`, `London ${c.london_date} + NY ${c.ny_date} (1t ≈ ${c.bags_per_tonne} bags)`));
   }
   el.innerHTML = parts.join("");
 
@@ -188,7 +192,7 @@ async function main() {
   renderCurve(curve);
   renderCOT(cot);
   renderStocksChart("stocksChart", stocks, "Tonnes");
-  renderStocksChart("nyStocksChart", nyStocks, "Bags");
+  renderStocksChart("nyStocksChart", nyStocks.map(r => ({ date: r.date, by_port: r.by_port_tonnes })), "Tonnes (1t \u2248 16 bags)");
   renderMacro(macro);
 }
 

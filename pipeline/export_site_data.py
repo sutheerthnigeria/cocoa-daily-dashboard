@@ -131,13 +131,24 @@ def build_stocks(data_dir, out_dir):
     return hist
 
 
+BAGS_PER_TONNE = 16  # user-supplied conversion (62.5 kg/bag), for comparing NY stock to London's tonnes
+
+
 def build_ny_stocks(data_dir, out_dir):
     rows = read_csv(os.path.join(data_dir, "ny_stocks.csv"))
-    hist = [{
-        "date": r["Date"],
-        "total": to_float(r.get("Total")),
-        "by_port": {"Delaware River": to_float(r.get("DR")), "New York": to_float(r.get("NY"))},
-    } for r in rows]
+    hist = []
+    for r in rows:
+        total, dr, ny = to_float(r.get("Total")), to_float(r.get("DR")), to_float(r.get("NY"))
+        hist.append({
+            "date": r["Date"],
+            "total": total,
+            "total_tonnes": round(total / BAGS_PER_TONNE, 1) if total is not None else None,
+            "by_port": {"Delaware River": dr, "New York": ny},
+            "by_port_tonnes": {
+                "Delaware River": round(dr / BAGS_PER_TONNE, 1) if dr is not None else None,
+                "New York": round(ny / BAGS_PER_TONNE, 1) if ny is not None else None,
+            },
+        })
     write_json(out_dir, "ny_stocks_history.json", hist)
     return hist
 
@@ -197,8 +208,17 @@ def build_summary(london, ny, cot, stocks, ny_stocks, macro):
     if ny_stocks:
         cur, pv = ny_stocks[-1], prev(ny_stocks, len(ny_stocks) - 1)
         summary["ny_stocks"] = {
-            "date": cur["date"], "total": cur["total"],
+            "date": cur["date"], "total": cur["total"], "total_tonnes": cur["total_tonnes"],
             "change": round(cur["total"] - pv["total"], 0) if pv and pv["total"] and cur["total"] else None,
+        }
+    if summary.get("stocks") and summary.get("ny_stocks"):
+        # Not the same day necessarily (London/NY reports land at different times) - still a
+        # useful combined read, each side labelled with its own as-of date.
+        summary["combined_stock_tonnes"] = {
+            "total": round(summary["stocks"]["total"] + summary["ny_stocks"]["total_tonnes"], 1),
+            "london_date": summary["stocks"]["date"],
+            "ny_date": summary["ny_stocks"]["date"],
+            "bags_per_tonne": BAGS_PER_TONNE,
         }
     if macro:
         cur = macro[-1]
