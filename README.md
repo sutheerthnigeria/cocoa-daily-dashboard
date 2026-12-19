@@ -75,8 +75,10 @@ Open http://localhost:8765.
   and table.
 - **CFTC Commitment of Traders** — managed-money and producer/merchant net positioning.
 - **ICE-certified stocks** — London by port (tonnes, from the weekly/daily ICE Europe Stock
-  Figures report) and New York by Delaware River / New York warehouse grouping (bags, from
-  ICE Futures US's `cocoa_cert_stock_*.xls`, report 292 on the ICE Report Center) side by side.
+  Figures report) and New York by Delaware River / New York warehouse grouping (from ICE
+  Futures US's `cocoa_cert_stock_*.xls`, report 292 on the ICE Report Center). NY is natively
+  reported in bags; the chart and cards convert it to tonnes at 1 tonne ≈ 16 bags so it lines
+  up with London, with a combined-stock card for the two added together.
 - **Macro context** — GBP/USD, DXY, Brent, NY Sugar #11 and NY Arabica, indexed to 100 over
   the last two years, for a quick read on whether cocoa is moving with or against the softs
   complex and the dollar.
