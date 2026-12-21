@@ -29,8 +29,9 @@ its side.
 
 ## One-time setup
 
-1. Clone this repo next to the `your-research-folder` folder on your PC (or anywhere convenient),
-   e.g. `your local clone path`.
+1. Clone this repo anywhere convenient on your PC (this step is only needed if you want to
+   run `export_site_data.py` locally yourself — the scheduled task does this from the cloud
+   and doesn't need a local clone).
 2. In the repo on GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
    (This is the one setting that has to be done by hand — GitHub doesn't expose it over the
    API token this was built with.)
@@ -61,7 +62,7 @@ this repo.
 ## Run it locally
 
 ```
-python pipeline/export_site_data.py "/path/to/your-research-folder/Data" .
+python pipeline/export_site_data.py "/path/to/your/research/Data" .
 python -m http.server --directory site 8765
 ```
 Open http://localhost:8765.
