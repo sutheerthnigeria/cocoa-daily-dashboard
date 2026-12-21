@@ -69,8 +69,9 @@ Open http://localhost:8765.
 
 ## What's on the page
 
-- **London (ICE) daily settle** — front contract plus the next two (M2/M3), so the curve's
-  roll can be read off the page, not just the flat price.
+- **London (ICE) daily settle** — the tracked contract plus the next two (M2/M3). The history
+  follows Z26 (Dec-26) back to December 2024 and switches to H27 on 11 December 2026, so
+  earlier prices are not the front month of that date. The page names the contract shown.
 - **New York (ICE US) daily close**.
 - **Futures curve** — the latest full curve snapshot (all listed contracts), as a bar chart
   and table.

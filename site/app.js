@@ -104,14 +104,23 @@ function renderCards(summary) {
 
 function renderLondon(rows) {
   const recent = rows.slice(-500);
+  const runs = [];
+  recent.forEach(r => {
+    const last = runs[runs.length - 1];
+    if (last && last.contract === r.contract) last.to = r.date;
+    else runs.push({ contract: r.contract, to: r.date });
+  });
+  document.getElementById("londonNote").textContent =
+    `Contract shown: ${runs.map((r, i) => i < runs.length - 1 ? `${r.contract} to ${r.to}` : `${r.contract} since`).join(", ")}, with the next two contracts. ` +
+    "History follows each contract back in time, so earlier prices are not the front month of that date.";
   new Chart(document.getElementById("londonChart"), {
     type: "line",
     data: {
       labels: recent.map(r => r.date),
       datasets: [
-        lineDataset("Front", recent.map(r => r.settle), PALETTE.accent),
-        lineDataset("M2", recent.map(r => r.m2_settle), PALETTE.accent2),
-        lineDataset("M3", recent.map(r => r.m3_settle), PALETTE.accent3),
+        lineDataset("Tracked contract", recent.map(r => r.settle), PALETTE.accent),
+        lineDataset("Next (M2)", recent.map(r => r.m2_settle), PALETTE.accent2),
+        lineDataset("Third (M3)", recent.map(r => r.m3_settle), PALETTE.accent3),
       ],
     },
     options: baseLineOptions("GBP / tonne"),
