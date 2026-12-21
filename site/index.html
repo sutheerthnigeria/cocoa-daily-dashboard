@@ -36,9 +36,15 @@
   </section>
 
   <section class="panel">
-    <h2>CFTC Commitment of Traders — net positioning</h2>
+    <h2>London (ICE Europe) — Commitment of Traders</h2>
     <p class="note">Managed money vs. producer/merchant, net long−short contracts.</p>
     <canvas id="cotChart" height="90"></canvas>
+  </section>
+
+  <section class="panel">
+    <h2>New York (ICE US) — Commitment of Traders</h2>
+    <p class="note">CFTC weekly report, Non-Commercial vs. Commercial, net long−short contracts.</p>
+    <canvas id="nyCotChart" height="90"></canvas>
   </section>
 
   <section class="panel">
@@ -49,8 +55,27 @@
 
   <section class="panel">
     <h2>New York — ICE-certified stocks by location</h2>
-    <p class="note">Tonnes, converted at 1 tonne ≈ 16 bags, so this lines up with the London chart above. Delaware River and New York are the two certified-warehouse groupings ICE US reports (native unit is bags).</p>
+    <p class="note">Tonnes, converted at 1 tonne ≈ 15.4 bags (implied by ICCO's own reported bag/tonne figures), so this lines up with the London chart above. Delaware River and New York are the two certified-warehouse groupings ICE US reports (native unit is bags).</p>
     <canvas id="nyStocksChart" height="90"></canvas>
+  </section>
+
+  <section class="panel">
+    <h2>Côte d'Ivoire — weekly port arrivals</h2>
+    <p class="note">Abidjan + San Pedro combined, tonnes/week, vs. the same week a year earlier. Sourced from Reuters-reported exporter estimates — lower-confidence than the exchange data above since it's a news-report figure, not an official release.</p>
+    <canvas id="ciArrivalsChart" height="90"></canvas>
+    <table id="ciArrivalsTable"><thead><tr><th>Month</th><th>Tonnes</th><th>Prior year</th><th>YoY</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section class="panel" id="originDiffSection">
+    <h2>Origin differentials</h2>
+    <p class="note">Premium/discount vs. the futures price for Ghana, Côte d'Ivoire, Nigeria and Ecuador beans, USD/tonne — from ICCO's monthly Cocoa Market Report (updated when a new figure is published; months without a confirmed figure are skipped rather than estimated).</p>
+    <canvas id="originDiffChart" height="90"></canvas>
+  </section>
+
+  <section class="panel">
+    <h2>ICCO world cocoa balance</h2>
+    <p class="note">Production, grindings and the resulting surplus/deficit, thousand tonnes, from ICCO's Quarterly Bulletin of Cocoa Statistics (released ~4x/year; figures get revised between issues).</p>
+    <table id="iccoBalanceTable"><thead><tr><th>Cocoa year</th><th>Production (kt)</th><th>Grindings (kt)</th><th>Surplus/deficit (kt)</th><th>End stocks (kt)</th><th>Stocks/grindings</th></tr></thead><tbody></tbody></table>
   </section>
 
   <section class="panel">

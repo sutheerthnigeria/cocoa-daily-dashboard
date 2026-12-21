@@ -131,7 +131,8 @@ def build_stocks(data_dir, out_dir):
     return hist
 
 
-BAGS_PER_TONNE = 16  # user-supplied conversion (62.5 kg/bag), for comparing NY stock to London's tonnes
+BAGS_PER_TONNE = 15.4  # implied by ICCO's own figures (e.g. Nov-2025 report: 1,964,090 bags =
+# 127,538 tonnes -> ~64.9 kg/bag -> ~15.4 bags/tonne), for comparing NY stock to London's tonnes
 
 
 def build_ny_stocks(data_dir, out_dir):
@@ -153,6 +154,82 @@ def build_ny_stocks(data_dir, out_dir):
     return hist
 
 
+def build_ny_cot(data_dir, out_dir):
+    """CFTC Cocoa - ICE Futures U.S. (code 073732), Legacy "Futures Only" report - the
+    classic Non-Commercial / Commercial / Nonreportable breakdown, published weekly
+    (Fridays, for the prior Tuesday) at cftc.gov. This is the NY-side counterpart to the
+    London (ICE Europe) COT already in cot.csv, which uses the different PM/SW/MM/OR/NR
+    disaggregated categories."""
+    rows = read_csv(os.path.join(data_dir, "ny_cot.csv"))
+    hist = []
+    for r in rows:
+        nc_l, nc_s = to_float(r.get("NC_L")), to_float(r.get("NC_S"))
+        comm_l, comm_s = to_float(r.get("COMM_L")), to_float(r.get("COMM_S"))
+        hist.append({
+            "date": r["Date"],
+            "oi": to_float(r.get("OI")),
+            "non_commercial_long": nc_l, "non_commercial_short": nc_s,
+            "non_commercial_net": (nc_l - nc_s) if nc_l is not None and nc_s is not None else None,
+            "commercial_long": comm_l, "commercial_short": comm_s,
+            "commercial_net": (comm_l - comm_s) if comm_l is not None and comm_s is not None else None,
+        })
+    write_json(out_dir, "ny_cot_history.json", hist)
+    return hist
+
+
+def build_origin_differentials(data_dir, out_dir):
+    """Monthly premium/discount vs. the futures price for Ghana / Cote d'Ivoire / Nigeria /
+    Ecuador beans, London and New York separately - from ICCO's monthly Cocoa Market Report.
+    USD per tonne. May be empty if no figure has been published/found yet for a given month."""
+    rows = read_csv(os.path.join(data_dir, "origin_differentials.csv"))
+    hist = []
+    for r in rows:
+        hist.append({
+            "month": r["Month"], "market": r["Market"],
+            "ghana": to_float(r.get("Ghana")), "cote_divoire": to_float(r.get("CoteDIvoire")),
+            "nigeria": to_float(r.get("Nigeria")), "ecuador": to_float(r.get("Ecuador")),
+        })
+    write_json(out_dir, "origin_differentials.json", hist)
+    return hist
+
+
+def build_icco_balance(data_dir, out_dir):
+    """ICCO's quarterly world cocoa balance (production/grindings/surplus-deficit/stocks),
+    thousand tonnes, from the Quarterly Bulletin of Cocoa Statistics. Slow-moving (4x/year)."""
+    rows = read_csv(os.path.join(data_dir, "icco_balance.csv"))
+    hist = []
+    for r in rows:
+        hist.append({
+            "cocoa_year": r["CocoaYear"], "bulletin_date": r.get("BulletinDate"),
+            "production_kt": to_float(r.get("ProductionKt")), "grindings_kt": to_float(r.get("GrindingsKt")),
+            "surplus_deficit_kt": to_float(r.get("SurplusDeficitKt")),
+            "end_stocks_kt": to_float(r.get("EndStocksKt")),
+            "stocks_grindings_ratio_pct": to_float(r.get("StocksGrindingsRatioPct")),
+        })
+    write_json(out_dir, "icco_balance.json", hist)
+    return hist
+
+
+def build_ci_arrivals(data_dir, out_dir):
+    """Ivory Coast weekly port arrivals (Abidjan + San Pedro combined), tonnes - the main
+    supply leading-indicator, sourced weekly from Reuters-reported exporter estimates."""
+    weekly = read_csv(os.path.join(data_dir, "ci_arrivals.csv"))
+    monthly = read_csv(os.path.join(data_dir, "ci_arrivals_monthly.csv"))
+    weekly_hist = [{
+        "week_ending": r["WeekEnding"],
+        "tonnes": to_float(r.get("WeeklyTonnes")),
+        "tonnes_prior_year": to_float(r.get("WeeklyTonnesPriorYear")),
+    } for r in weekly]
+    monthly_hist = [{
+        "month": r["Month"],
+        "tonnes": to_float(r.get("Tonnes")),
+        "tonnes_prior_year": to_float(r.get("TonnesPriorYear")),
+    } for r in monthly]
+    out = {"weekly": weekly_hist, "monthly": monthly_hist}
+    write_json(out_dir, "ci_arrivals.json", out)
+    return out
+
+
 def build_macro(data_dir, out_dir):
     rows = read_csv(os.path.join(data_dir, "macro.csv"))
     cols = [c for c in (rows[0].keys() if rows else []) if c != "Date"]
@@ -168,7 +245,7 @@ def write_json(out_dir, name, obj):
         json.dump(obj, f, separators=(",", ":"))
 
 
-def build_summary(london, ny, cot, stocks, ny_stocks, macro):
+def build_summary(london, ny, cot, stocks, ny_stocks, ny_cot, icco_balance, ci_arrivals, macro):
     def prev(rows, idx):
         return rows[idx - 1] if idx - 1 >= 0 else None
 
@@ -220,6 +297,19 @@ def build_summary(london, ny, cot, stocks, ny_stocks, macro):
             "ny_date": summary["ny_stocks"]["date"],
             "bags_per_tonne": BAGS_PER_TONNE,
         }
+    if ny_cot:
+        cur = ny_cot[-1]
+        summary["ny_cot"] = {
+            "date": cur["date"],
+            "non_commercial_net": cur["non_commercial_net"],
+            "commercial_net": cur["commercial_net"],
+        }
+    if icco_balance:
+        cur = icco_balance[-1]
+        summary["icco_balance"] = cur
+    if ci_arrivals and ci_arrivals.get("weekly"):
+        cur = ci_arrivals["weekly"][-1]
+        summary["ci_arrivals"] = cur
     if macro:
         cur = macro[-1]
         summary["fx"] = {"date": cur["date"], "gbpusd": cur.get("GBPUSD"), "dxy": cur.get("DXY")}
@@ -246,9 +336,13 @@ def main():
     cot = build_cot(data_dir, out_dir)
     stocks = build_stocks(data_dir, out_dir)
     ny_stocks = build_ny_stocks(data_dir, out_dir)
+    ny_cot = build_ny_cot(data_dir, out_dir)
+    build_origin_differentials(data_dir, out_dir)
+    icco_balance = build_icco_balance(data_dir, out_dir)
+    ci_arrivals = build_ci_arrivals(data_dir, out_dir)
     macro = build_macro(data_dir, out_dir)
 
-    summary = build_summary(london, ny, cot, stocks, ny_stocks, macro)
+    summary = build_summary(london, ny, cot, stocks, ny_stocks, ny_cot, icco_balance, ci_arrivals, macro)
     write_json(out_dir, "summary.json", summary)
 
     print(f"export_site_data: wrote {len(os.listdir(out_dir))} files to {out_dir}; "
